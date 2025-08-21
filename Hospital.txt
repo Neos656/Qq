@@ -1,0 +1,325 @@
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+
+local function IsItemInBackpack(itemName)
+    local backpack = Player:WaitForChild("Backpack", 5)
+    if backpack then
+        return backpack:FindFirstChild(itemName) ~= nil
+    end
+    return false
+end
+
+local function TeleportAndClick(targetPart, offset)
+    local char = Player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then 
+        return false 
+    end
+    char.HumanoidRootPart.CFrame = targetPart.CFrame * (offset or CFrame.new(0, 2, 1.5))
+    task.wait(0.05)
+    local clickDetector = targetPart:FindFirstChildOfClass("ClickDetector")
+    if not clickDetector then
+        for _, child in ipairs(targetPart:GetDescendants()) do
+            if child:IsA("ClickDetector") then
+                clickDetector = child
+                break
+            end
+        end
+    end
+    if clickDetector and clickDetector.MaxActivationDistance > 0 then
+        fireclickdetector(clickDetector)
+        task.wait(0.1)
+        return true
+    end
+    return false
+end
+
+local function FindPartByExactProperties(properties)
+    for _, part in ipairs(workspace:GetDescendants()) do
+        if part:IsA("BasePart") or part:IsA("MeshPart") or part:IsA("UnionOperation") then
+            local hasClickDetector = false
+            if part:FindFirstChildOfClass("ClickDetector") then
+                hasClickDetector = true
+            else
+                for _, child in ipairs(part:GetDescendants()) do
+                    if child:IsA("ClickDetector") and child.MaxActivationDistance > 0 then
+                        hasClickDetector = true
+                        break
+                    end
+                end
+            end
+            if not hasClickDetector then
+                continue
+            end
+            local colorMatch = true
+            if properties.Color then
+                local colorDiff = math.abs(part.Color.R - properties.Color.R) +
+                                 math.abs(part.Color.G - properties.Color.G) +
+                                 math.abs(part.Color.B - properties.Color.B)
+                colorMatch = colorDiff < 0.05
+            end
+            local sizeMatch = true
+            if properties.Size then
+                local sizeDiff = math.abs(part.Size.X - properties.Size.X) +
+                                math.abs(part.Size.Y - properties.Size.Y) +
+                                math.abs(part.Size.Z - properties.Size.Z)
+                sizeMatch = sizeDiff < 0.1
+            end
+            local materialMatch = true
+            if properties.Material then
+                materialMatch = part.Material == properties.Material
+            end
+            if colorMatch and sizeMatch and materialMatch then
+                return part
+            end
+        end
+    end
+    return nil
+end
+
+local function FindPartByMeshId(meshId)
+    for _, part in ipairs(workspace:GetDescendants()) do
+        local specialMesh = part:FindFirstChildOfClass("SpecialMesh")
+        if specialMesh and tostring(specialMesh.MeshId):find(meshId) then
+            local clickDetector = part:FindFirstChildOfClass("ClickDetector")
+            if clickDetector and clickDetector.MaxActivationDistance > 0 then
+                return part
+            end
+            local parent = part.Parent
+            if parent and (parent:IsA("BasePart") or parent:IsA("MeshPart") or parent:IsA("UnionOperation")) then
+                clickDetector = parent:FindFirstChildOfClass("ClickDetector")
+                if clickDetector and clickDetector.MaxActivationDistance > 0 then
+                    return parent
+                end
+            end
+            return part
+        end
+    end
+    return nil
+end
+
+local function TeleportToPlank()
+    if IsItemInBackpack("Plank") then
+        return true
+    end
+    local plankProperties = {
+        Color = Color3.fromRGB(106, 57, 9),
+        Size = Vector3.new(0.9000000953674316, 0.3000001907348633, 2.6999993324279785),
+        Material = Enum.Material.WoodPlanks
+    }
+    local plank = FindPartByExactProperties(plankProperties)
+    if plank then
+        local success = TeleportAndClick(plank)
+        if success then
+            task.wait(0.3)
+            if IsItemInBackpack("Plank") then
+                return true
+            else
+                return TeleportToPlank()
+            end
+        end
+    end
+    return false
+end
+
+local function TeleportToForceFieldPart()
+    local forceFieldProperties = {
+        Color = Color3.fromRGB(106, 57, 9),
+        Size = Vector3.new(3, 0.32499998807907104, 13),
+        Material = Enum.Material.ForceField
+    }
+    local forceFieldPart = FindPartByExactProperties(forceFieldProperties)
+    if forceFieldPart then
+        return TeleportAndClick(forceFieldPart)
+    end
+    return false
+end
+
+local function TeleportToHammer()
+    if IsItemInBackpack("Hammer") then
+        return true
+    end
+    local hammerProperties = {
+        Color = Color3.new(0.9725, 0.9725, 0.9725),
+        Size = Vector3.new(0.9, 0.3, 2.7),
+        Material = Enum.Material.Metal
+    }
+    local hammer = FindPartByExactProperties(hammerProperties)
+    if hammer then
+        local success = TeleportAndClick(hammer)
+        if success then
+            task.wait(0.3)
+            if IsItemInBackpack("Hammer") then
+                return true
+            else
+                return TeleportToHammer()
+            end
+        end
+    else
+        for _, part in ipairs(workspace:GetDescendants()) do
+            if part:IsA("BasePart") or part:IsA("MeshPart") then
+                local clickDetector = part:FindFirstChildOfClass("ClickDetector")
+                if clickDetector and clickDetector.MaxActivationDistance > 0 then
+                    if part.Size.Y < 0.5 and part.Size.Z > 2.0 then
+                        local success = TeleportAndClick(part)
+                        if success then
+                            task.wait(0.3)
+                            if IsItemInBackpack("Hammer") then
+                                return true
+                            else
+                                return TeleportToHammer()
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function TeleportToWoodenParts()
+    local woodProperties = {
+        Color = Color3.fromRGB(160, 95, 53),
+        Material = Enum.Material.WoodPlanks
+    }
+    local foundParts = {}
+    for _, part in ipairs(workspace:GetDescendants()) do
+        if part:IsA("BasePart") or part:IsA("MeshPart") then
+            local clickDetector = part:FindFirstChildOfClass("ClickDetector")
+            if not clickDetector or clickDetector.MaxActivationDistance <= 0 then
+                continue
+            end
+            local colorDiff = math.abs(part.Color.R - woodProperties.Color.R) +
+                             math.abs(part.Color.G - woodProperties.Color.G) +
+                             math.abs(part.Color.B - woodProperties.Color.B)
+            local colorMatch = colorDiff < 0.05
+            local materialMatch = part.Material == woodProperties.Material
+            if colorMatch and materialMatch then
+                local size1 = Vector3.new(8.843338012695312, 0.3710492253303528, 1.2986725568771362)
+                local size2 = Vector3.new(8.286766052246094, 0.3710492253303528, 1.2986725568771362)
+                local sizeDiff1 = (part.Size - size1).Magnitude
+                local sizeDiff2 = (part.Size - size2).Magnitude
+                if sizeDiff1 < 0.1 or sizeDiff2 < 0.1 then
+                    table.insert(foundParts, part)
+                end
+            end
+        end
+    end
+    for i, part in ipairs(foundParts) do
+        if i <= 2 then
+            TeleportAndClick(part)
+            task.wait(0.15)
+        end
+    end
+    return #foundParts >= 2
+end
+
+local function TeleportToWhiteKey()
+    if IsItemInBackpack("WhiteKey") then
+        return true
+    end
+    local whiteKeyProperties = {
+        Color = Color3.fromRGB(248, 248, 248),
+        Size = Vector3.new(0.699999988079071, 1.600000023841858, 0.15000000596046448),
+        Material = Enum.Material.SmoothPlastic
+    }
+    local whiteKey = FindPartByExactProperties(whiteKeyProperties)
+    if whiteKey then
+        local success = TeleportAndClick(whiteKey)
+        if success then
+            task.wait(0.3)
+            if IsItemInBackpack("WhiteKey") then
+                return true
+            else
+                return TeleportToWhiteKey()
+            end
+        end
+    else
+        for _, part in ipairs(workspace:GetDescendants()) do
+            if part:IsA("BasePart") or part:IsA("MeshPart") then
+                local clickDetector = part:FindFirstChildOfClass("ClickDetector")
+                if clickDetector and clickDetector.MaxActivationDistance > 0 then
+                    if part.Size.Y > 1.5 and part.Size.Z < 0.2 then
+                        local success = TeleportAndClick(part)
+                        if success then
+                            task.wait(0.3)
+                            if IsItemInBackpack("WhiteKey") then
+                                return true
+                            else
+                                return TeleportToWhiteKey()
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function TeleportToSpecificPart()
+    local targetProperties = {
+        Color = Color3.fromRGB(108, 88, 75),
+        Size = Vector3.new(8.030097007751465, 11.05456256866455, 0.6058622002601624),
+        Material = Enum.Material.Wood
+    }
+    for _, part in ipairs(workspace:GetDescendants()) do
+        if part:IsA("BasePart") or part:IsA("MeshPart") or part:IsA("UnionOperation") then
+            local colorDiff = math.abs(part.Color.R - targetProperties.Color.R) +
+                             math.abs(part.Color.G - targetProperties.Color.G) +
+                             math.abs(part.Color.B - targetProperties.Color.B)
+            local colorMatch = colorDiff < 0.05
+            local sizeDiff = (part.Size - targetProperties.Size).Magnitude
+            local sizeMatch = sizeDiff < 0.1
+            local materialMatch = part.Material == targetProperties.Material
+            local hasCorrectMesh = false
+            local specialMesh = part:FindFirstChildOfClass("SpecialMesh")
+            if specialMesh and tostring(specialMesh.MeshId):find("524497312") then
+                hasCorrectMesh = true
+            else
+                for _, child in ipairs(part:GetDescendants()) do
+                    if child:IsA("SpecialMesh") and tostring(child.MeshId):find("524497312") then
+                        hasCorrectMesh = true
+                        break
+                    end
+                end
+            end
+            local hasTouchTransmitter = part:FindFirstChildOfClass("TouchTransmitter") ~= nil
+            local clickDetector = part:FindFirstChildOfClass("ClickDetector")
+            local hasClickDetector = clickDetector and clickDetector.MaxActivationDistance > 0
+            if colorMatch and sizeMatch and materialMatch and hasCorrectMesh and hasTouchTransmitter and hasClickDetector then
+                return TeleportAndClick(part, CFrame.new(3, 2, 0))
+            end
+        end
+    end
+    local meshPart = FindPartByMeshId("524497312")
+    if meshPart then
+        if meshPart:FindFirstChildOfClass("ClickDetector") then
+            return TeleportAndClick(meshPart, CFrame.new(3, 2, 0))
+        end
+        local parent = meshPart.Parent
+        if parent and (parent:IsA("BasePart") or parent:IsA("MeshPart") or parent:IsA("UnionOperation")) then
+            local clickDetector = parent:FindFirstChildOfClass("ClickDetector")
+            if clickDetector and clickDetector.MaxActivationDistance > 0 then
+                return TeleportAndClick(parent, CFrame.new(3, 2, 0))
+            end
+        end
+    end
+    return false
+end
+
+local function RunCompleteSequence()
+    TeleportToPlank()
+    task.wait(0.3)
+    TeleportToForceFieldPart()
+    task.wait(0.3)
+    TeleportToHammer()
+    task.wait(0.3)
+    TeleportToWoodenParts()
+    task.wait(0.3)
+    TeleportToWhiteKey()
+    task.wait(0.3)
+    TeleportToSpecificPart()
+end
+
+RunCompleteSequence()
